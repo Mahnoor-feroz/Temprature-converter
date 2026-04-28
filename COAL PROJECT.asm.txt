@@ -1,0 +1,379 @@
+; ============================================
+; TEMPERATURE CONVERTER
+; Converts between Celsius and Fahrenheit
+; For EMU8086
+; ============================================
+
+.MODEL SMALL
+.STACK 100H
+
+.DATA
+    ; ===== MENU MESSAGES =====
+    MENU_TOP    DB '=======================================$'
+    MENU_TITLE  DB 13,10,'       TEMPERATURE CONVERTER        $'
+    MENU_LINE   DB 13,10,'=======================================$'
+    
+    OPT1        DB 13,10,'1. Celsius to Fahrenheit$'
+    OPT2        DB 13,10,'2. Fahrenheit to Celsius$'
+    OPT3        DB 13,10,'3. Exit$'
+    CHOICE_MSG  DB 13,10,13,10,'Enter your choice (1-3): $'
+    
+    ; ===== INPUT MESSAGES =====
+    ENTER_C     DB 13,10,'Enter temperature in Celsius: $'
+    ENTER_F     DB 13,10,'Enter temperature in Fahrenheit: $'
+    RESULT_MSG  DB 13,10,'Converted temperature: $'
+    DEGREE_C    DB ' Celsius$'
+    DEGREE_F    DB ' Fahrenheit$'
+    
+    ; ===== ERROR & EXIT MESSAGES =====
+    INVALID_MSG DB 13,10,'Invalid choice! Please try again.$'
+    EXIT_MSG    DB 13,10,'=======================================$'
+    EXIT_MSG2   DB 13,10,'      Thank you for using Converter!     $'
+    EXIT_MSG3   DB 13,10,'=======================================$'
+    
+    PRESS_ANY   DB 13,10,13,10,'Press any key to continue...$'
+    
+    ; ===== VARIABLES =====
+    TEMP        DW 0      ; Stores input temperature
+    RESULT      DW 0      ; Stores converted result
+
+.CODE
+MAIN PROC
+    MOV AX, @DATA
+    MOV DS, AX
+    
+MAIN_MENU:
+    ; Clear screen for clean display
+    CALL CLEAR_SCREEN
+    
+    ; Display menu
+    CALL DISPLAY_MENU
+    
+    ; Get user choice
+    MOV AH, 1
+    INT 21H
+    
+    ; Process choice
+    CMP AL, '1'
+    JE CELSIUS_TO_F
+    CMP AL, '2'
+    JE FAHRENHEIT_TO_C
+    CMP AL, '3'
+    JE EXIT_PROG
+    
+    ; Invalid choice
+    LEA DX, INVALID_MSG
+    MOV AH, 9
+    INT 21H
+    CALL WAIT_FOR_KEY
+    JMP MAIN_MENU
+
+CELSIUS_TO_F:
+    CALL CONVERT_C_TO_F
+    JMP SHOW_RESULT_C
+
+FAHRENHEIT_TO_C:
+    CALL CONVERT_F_TO_C
+    JMP SHOW_RESULT_F
+
+SHOW_RESULT_C:
+    ; Show result with Celsius label
+    LEA DX, RESULT_MSG
+    MOV AH, 9
+    INT 21H
+    
+    MOV AX, RESULT
+    CALL PRINT_NUM
+    
+    LEA DX, DEGREE_F
+    MOV AH, 9
+    INT 21H
+    
+    CALL WAIT_FOR_KEY
+    JMP MAIN_MENU
+
+SHOW_RESULT_F:
+    ; Show result with Fahrenheit label
+    LEA DX, RESULT_MSG
+    MOV AH, 9
+    INT 21H
+    
+    MOV AX, RESULT
+    CALL PRINT_NUM
+    
+    LEA DX, DEGREE_C
+    MOV AH, 9
+    INT 21H
+    
+    CALL WAIT_FOR_KEY
+    JMP MAIN_MENU
+
+EXIT_PROG:
+    CALL DISPLAY_EXIT
+    MOV AH, 4CH
+    INT 21H
+
+MAIN ENDP
+
+; ============================================
+; DISPLAY MAIN MENU
+; ============================================
+DISPLAY_MENU PROC
+    LEA DX, MENU_TOP
+    MOV AH, 9
+    INT 21H
+    
+    LEA DX, MENU_TITLE
+    MOV AH, 9
+    INT 21H
+    
+    LEA DX, MENU_LINE
+    MOV AH, 9
+    INT 21H
+    
+    LEA DX, OPT1
+    MOV AH, 9
+    INT 21H
+    
+    LEA DX, OPT2
+    MOV AH, 9
+    INT 21H
+    
+    LEA DX, OPT3
+    MOV AH, 9
+    INT 21H
+    
+    LEA DX, CHOICE_MSG
+    MOV AH, 9
+    INT 21H
+    
+    RET
+DISPLAY_MENU ENDP
+
+; ============================================
+; CONVERT CELSIUS TO FAHRENHEIT
+; Formula: F = (C * 9/5) + 32
+; ============================================
+CONVERT_C_TO_F PROC
+    ; Get Celsius input
+    LEA DX, ENTER_C
+    MOV AH, 9
+    INT 21H
+    
+    CALL GET_TEMPERATURE
+    MOV TEMP, AX
+    
+    ; Calculate: (C * 9/5) + 32
+    MOV AX, TEMP        ; AX = Celsius
+    
+    ; Multiply by 9
+    MOV BX, 9
+    MUL BX              ; AX = C * 9
+    
+    ; Divide by 5
+    MOV BX, 5
+    DIV BX              ; AX = (C * 9) / 5
+    
+    ; Add 32
+    ADD AX, 32          ; AX = ((C * 9) / 5) + 32
+    
+    MOV RESULT, AX
+    RET
+CONVERT_C_TO_F ENDP
+
+; ============================================
+; CONVERT FAHRENHEIT TO CELSIUS
+; Formula: C = (F - 32) * 5/9
+; ============================================
+CONVERT_F_TO_C PROC
+    ; Get Fahrenheit input
+    LEA DX, ENTER_F
+    MOV AH, 9
+    INT 21H
+    
+    CALL GET_TEMPERATURE
+    MOV TEMP, AX
+    
+    ; Calculate: (F - 32) * 5/9
+    MOV AX, TEMP        ; AX = Fahrenheit
+    
+    ; Subtract 32
+    SUB AX, 32          ; AX = F - 32
+    
+    ; Multiply by 5
+    MOV BX, 5
+    MUL BX              ; AX = (F - 32) * 5
+    
+    ; Divide by 9
+    MOV BX, 9
+    DIV BX              ; AX = ((F - 32) * 5) / 9
+    
+    MOV RESULT, AX
+    RET
+CONVERT_F_TO_C ENDP
+
+; ============================================
+; GET TEMPERATURE INPUT (2-digit or 3-digit)
+; Returns: AX = number entered
+; ============================================
+GET_TEMPERATURE PROC
+    PUSH BX
+    PUSH CX
+    PUSH DX
+    
+    MOV AX, 0           ; Clear result
+    MOV BX, 0           ; Clear BX
+    
+GET_DIGIT:
+    MOV AH, 1
+    INT 21H
+    
+    ; Check for Enter key
+    CMP AL, 13
+    JE INPUT_DONE
+    
+    ; Check for minus sign (negative numbers)
+    CMP AL, '-'
+    JE NEGATIVE_NUMBER
+    
+    ; Validate digit (0-9)
+    CMP AL, '0'
+    JB INVALID_INPUT
+    CMP AL, '9'
+    JA INVALID_INPUT
+    
+    ; Convert ASCII to number
+    SUB AL, 48
+    
+    ; Current number = (current * 10) + new digit
+    MOV CX, AX          ; Save new digit
+    
+    MOV AX, BX          ; Get current number
+    MOV DX, 10
+    MUL DX              ; Multiply by 10
+    ADD AX, CX          ; Add new digit
+    MOV BX, AX          ; Store back
+    
+    JMP GET_DIGIT
+
+NEGATIVE_NUMBER:
+    MOV SI, 1           ; Flag for negative number
+    JMP GET_DIGIT
+
+INVALID_INPUT:
+    ; If invalid, restart input
+    LEA DX, INVALID_MSG
+    MOV AH, 9
+    INT 21H
+    LEA DX, ENTER_C
+    MOV AH, 9
+    INT 21H
+    MOV AX, 0
+    JMP GET_DIGIT
+    
+INPUT_DONE:
+    MOV AX, BX
+    CMP SI, 1
+    JNE POSITIVE
+    NEG AX              ; Make negative if flag was set
+    
+POSITIVE:
+    POP DX
+    POP CX
+    POP BX
+    RET
+GET_TEMPERATURE ENDP
+
+; ============================================
+; PRINT NUMBER (Supports 0-999)
+; Input: AX = number to print
+; ============================================
+PRINT_NUM PROC
+    PUSH AX
+    PUSH BX
+    PUSH CX
+    PUSH DX
+    
+    ; Check for negative number
+    CMP AX, 0
+    JGE PRINT_POSITIVE
+    
+    ; Print minus sign for negative numbers
+    PUSH AX
+    MOV DL, '-'
+    MOV AH, 2
+    INT 21H
+    POP AX
+    NEG AX              ; Make positive for printing
+    
+PRINT_POSITIVE:
+    MOV BX, 10          ; Divisor
+    MOV CX, 0           ; Digit counter
+    
+DIVIDE_LOOP:
+    MOV DX, 0
+    DIV BX              ; AX / 10, remainder in DX
+    PUSH DX             ; Save remainder (digit)
+    INC CX
+    CMP AX, 0
+    JNE DIVIDE_LOOP
+    
+PRINT_LOOP:
+    POP DX
+    ADD DL, 48          ; Convert to ASCII
+    MOV AH, 2
+    INT 21H
+    LOOP PRINT_LOOP
+    
+    POP DX
+    POP CX
+    POP BX
+    POP AX
+    RET
+PRINT_NUM ENDP
+
+; ============================================
+; CLEAR SCREEN
+; ============================================
+CLEAR_SCREEN PROC
+    MOV AH, 0
+    MOV AL, 3
+    INT 10H
+    RET
+CLEAR_SCREEN ENDP
+
+; ============================================
+; WAIT FOR ANY KEY
+; ============================================
+WAIT_FOR_KEY PROC
+    LEA DX, PRESS_ANY
+    MOV AH, 9
+    INT 21H
+    
+    MOV AH, 1
+    INT 21H
+    RET
+WAIT_FOR_KEY ENDP
+
+; ============================================
+; DISPLAY EXIT MESSAGE
+; ============================================
+DISPLAY_EXIT PROC
+    CALL CLEAR_SCREEN
+    
+    LEA DX, EXIT_MSG
+    MOV AH, 9
+    INT 21H
+    
+    LEA DX, EXIT_MSG2
+    MOV AH, 9
+    INT 21H
+    
+    LEA DX, EXIT_MSG3
+    MOV AH, 9
+    INT 21H
+    
+    RET
+DISPLAY_EXIT ENDP
+
+END MAIN
